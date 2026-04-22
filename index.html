@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Facturación - Clínica Salud Villarrica</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        :root {
+            --medical-blue: #2c3e50;
+            --accent-cyan: #00b4d8;
+            --bg-gray: #f4f7f6;
+            --danger-red: #e63946;
+        }
+
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background-color: var(--bg-gray);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Panel de Configuración */
+        .config-panel {
+            background: white;
+            width: 900px;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            margin-bottom: 20px;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            border-top: 5px solid var(--accent-cyan);
+        }
+
+        .config-panel h2 {
+            width: 100%;
+            margin: 0 0 10px 0;
+            font-size: 1.2rem;
+            color: var(--medical-blue);
+        }
+
+        .config-panel input {
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            flex: 1;
+        }
+
+        .btn-add {
+            background-color: var(--accent-cyan);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        .btn-print {
+            background-color: var(--medical-blue);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            width: 100%;
+            margin-top: 10px;
+            font-weight: bold;
+        }
+
+        /* Estilo de la Factura */
+        #invoice-area {
+            background: white;
+            width: 800px;
+            min-height: 900px;
+            padding: 50px;
+            box-sizing: border-box;
+            position: relative;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            border-bottom: 2px solid var(--accent-cyan);
+            padding-bottom: 20px;
+            margin-bottom: 30px;
+        }
+
+        .clinic-info h1 {
+            color: var(--medical-blue);
+            margin: 0;
+            font-size: 24px;
+        }
+
+        .clinic-info p {
+            margin: 5px 0;
+            color: #666;
+            font-size: 14px;
+        }
+
+        .invoice-details {
+            text-align: right;
+        }
+
+        .client-data {
+            margin-bottom: 30px;
+            line-height: 1.8;
+        }
+
+        .client-data b { color: var(--medical-blue); }
+
+        /* Tabla de Items */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 30px;
+        }
+
+        th {
+            background-color: #f8f9fa;
+            color: var(--medical-blue);
+            text-align: left;
+            padding: 12px;
+            border-bottom: 2px solid #eee;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .btn-delete {
+            background: var(--danger-red);
+            color: white;
+            border: none;
+            padding: 5px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        /* Totales */
+        .totals-container {
+            margin-left: auto;
+            width: 250px;
+            text-align: right;
+            border-top: 2px solid var(--medical-blue);
+            padding-top: 10px;
+        }
+
+        .total-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+        }
+
+        .total-grand {
+            font-size: 1.4rem;
+            font-weight: bold;
+            color: var(--accent-cyan);
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="config-panel">
+        <h2>Panel de Configuración de Factura</h2>
+        <input type="text" id="input-client" placeholder="Nombre del Paciente" oninput="sync()">
+        <input type="text" id="input-ruc" placeholder="RUC o CI" oninput="sync()">
+        <input type="date" id="input-date" oninput="sync()">
+        
+        <div style="width: 100%; display: flex; gap: 10px; margin-top: 10px;">
+            <input type="text" id="item-desc" placeholder="Descripción del Servicio">
+            <input type="number" id="item-price" placeholder="Precio Unitario (Gs.)">
+            <button class="btn-add" onclick="addItem()">+ Agregar Item</button>
+        </div>
+
+        <button class="btn-print" onclick="generatePDF()">🖨️ Imprimir Factura (PDF)</button>
+    </div>
+
+    <div id="invoice-area">
+        <div class="header">
+            <div class="clinic-info">
+                <h1>CLÍNICA MÉDICA SANTA ROSA</h1>
+                <p>Salud & Bienestar Integral</p>
+                <p>Villarrica, Guairá - Paraguay</p>
+            </div>
+            <div class="invoice-details">
+                <h2 style="color: var(--accent-cyan); margin: 0;">FACTURA</h2>
+                <p><b>N°:</b> 001-002-000458</p>
+                <p><b>Fecha:</b> <span id="display-date">--/--/----</span></p>
+            </div>
+        </div>
+
+        <div class="client-data">
+            <div><b>Paciente:</b> <span id="display-client">____________________</span></div>
+            <div><b>RUC / CI:</b> <span id="display-ruc">____________________</span></div>
+        </div>
+
+        <table id="items-table">
+            <thead>
+                <tr>
+                    <th>Descripción</th>
+                    <th style="text-align: center;">Cant.</th>
+                    <th style="text-align: right;">Precio (Gs.)</th>
+                    <th style="text-align: right;">Subtotal</th>
+                    <th class="no-pdf" style="text-align: center;">Acción</th>
+                </tr>
+            </thead>
+            <tbody id="table-body">
+                </tbody>
+        </table>
+
+        <div class="totals-container">
+            <div class="total-row">
+                <span>Subtotal:</span>
+                <span>Gs. <span id="val-subtotal">0</span></span>
+            </div>
+            <div class="total-row">
+                <span>IVA (10%):</span>
+                <span>Gs. <span id="val-iva">0</span></span>
+            </div>
+            <div class="total-grand">
+                TOTAL: Gs. <span id="val-total">0</span>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let items = [];
+
+        function sync() {
+            document.getElementById('display-client').innerText = document.getElementById('input-client').value || "____________________";
+            document.getElementById('display-ruc').innerText = document.getElementById('input-ruc').value || "____________________";
+            document.getElementById('display-date').innerText = document.getElementById('input-date').value || "--/--/----";
+        }
+
+        function addItem() {
+            const desc = document.getElementById('item-desc').value;
+            const price = parseFloat(document.getElementById('item-price').value);
+
+            if (!desc || isNaN(price)) {
+                alert("Por favor completa la descripción y el precio.");
+                return;
+            }
+
+            items.push({ desc, price });
+            renderTable();
+            
+            // Limpiar inputs
+            document.getElementById('item-desc').value = "";
+            document.getElementById('item-price').value = "";
+        }
+
+        function removeItem(index) {
+            items.splice(index, 1);
+            renderTable();
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('table-body');
+            tbody.innerHTML = "";
+            let subtotal = 0;
+
+            items.forEach((item, index) => {
+                const row = `
+                    <tr>
+                        <td>${item.desc}</td>
+                        <td style="text-align: center;">1</td>
+                        <td style="text-align: right;">${item.price.toLocaleString()}</td>
+                        <td style="text-align: right;">${item.price.toLocaleString()}</td>
+                        <td class="no-pdf" style="text-align: center;">
+                            <button class="btn-delete" onclick="removeItem(${index})">Eliminar</button>
+                        </td>
+                    </tr>
+                `;
+                tbody.innerHTML += row;
+                subtotal += item.price;
+            });
+
+            const iva = subtotal / 11; // Cálculo de IVA 10% incluido
+            const total = subtotal;
+
+            document.getElementById('val-subtotal').innerText = (subtotal - iva).toLocaleString(undefined, {minimumFractionDigits: 0});
+            document.getElementById('val-iva').innerText = iva.toLocaleString(undefined, {maximumFractionDigits: 0});
+            document.getElementById('val-total').innerText = total.toLocaleString();
+        }
+
+        function generatePDF() {
+            const element = document.getElementById('invoice-area');
+            const client = document.getElementById('input-client').value || "factura";
+
+            // Ocultamos los botones de eliminar para el PDF
+            const buttons = document.querySelectorAll('.no-pdf');
+            buttons.forEach(btn => btn.style.display = 'none');
+
+            const opt = {
+                margin: 10,
+                filename: `Factura_Clinica_${client}.pdf`,
+                image: { type: 'jpeg', quality: 0.98 },
+                html2canvas: { scale: 2 },
+                jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            html2pdf().set(opt).from(element).save().then(() => {
+                // Volvemos a mostrar los botones después de generar el PDF
+                buttons.forEach(btn => btn.style.display = '');
+            });
+        }
+    </script>
+</body>
+</html>
